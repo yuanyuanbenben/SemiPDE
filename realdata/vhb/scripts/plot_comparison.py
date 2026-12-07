@@ -1,4 +1,4 @@
-"""Figures for the spline vs Zener comparison on the VHB multi-rate data.
+"""Figures for the model comparison on the VHB multi-rate data.
 
 Reads the per-rate curves saved by collect_eval.py and writes
 
@@ -6,12 +6,12 @@ Reads the per-rate curves saved by collect_eval.py and writes
   * force_error.png    -- force relative error vs strain, one panel per rate
   * functions.png      -- fitted equilibrium and Maxwell functions
 
-Run:  python -I plot_comparison.py --spline results/eval_spline \
-        --zener results/eval_zener --rates ldot0p15 ldot1p5 ldot3p75 \
-        ldot7p5 ldot15p0 --out results/figures
+Run:  python -I plot_comparison.py --series "SemiPDE:results/eval_nn3" \
+        --series "Zener:results/eval_zener3" --rates ldot0p15 ldot1p5 \
+        ldot3p75 ldot7p5 ldot15p0 --out results/figures
 
 Any number of models can be compared with ``--series name:dir`` (repeat the
-flag); ``--spline``/``--zener`` are then unnecessary.
+flag).
 """
 
 from __future__ import annotations
@@ -27,8 +27,6 @@ import numpy as np
 
 # Okabe-Ito colour-blind safe palette
 EXP = "#000000"
-SPLINE = "#0072B2"
-ZENER = "#E69F00"
 PALETTE = ["#0072B2", "#E69F00", "#009E73", "#CC79A7"]
 STYLES = ["-", "--", "-.", ":"]
 
@@ -52,21 +50,14 @@ def style(ax):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--spline", default=None)
-    ap.add_argument("--zener", default=None)
-    ap.add_argument("--series", action="append", default=None,
+    ap.add_argument("--series", action="append", required=True,
                     help="model comparison as name:directory (repeat the flag)")
     ap.add_argument("--rates", nargs="+", required=True)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
-    if args.series:
-        pairs = [s.split(":", 1) for s in args.series]
-    else:
-        if not (args.spline and args.zener):
-            raise SystemExit("give --series or both --spline and --zener")
-        pairs = [("spline", args.spline), ("Zener", args.zener)]
+    pairs = [s.split(":", 1) for s in args.series]
     series = [(name, d, PALETTE[i % len(PALETTE)], STYLES[i % len(STYLES)])
               for i, (name, d) in enumerate(pairs)]
 

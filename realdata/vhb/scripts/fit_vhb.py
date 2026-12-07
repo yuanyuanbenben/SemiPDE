@@ -1,4 +1,4 @@
-"""Levenberg-Marquardt calibration of the author's spline viscoelastic model.
+"""Levenberg-Marquardt calibration of the VHB viscoelastic model.
 
 The residual vector and the Jacobian follow the authors' MATLAB objective
 (``source/core/Objective_func.m``): the summed nodal reaction is multiplied by
@@ -6,27 +6,20 @@ the symmetry factor 4, forces and displacements are scaled per experiment
 (``Compute_scaleVector.m``), and the solver's analytic force/displacement
 sensitivities are used as the Jacobian.
 
-Three model families are supported:
+Two model families are supported:
 
-* ``spline`` -- the free interpolation values of the author's model
-  (17 equilibrium values or 42 Maxwell values);
-* ``zener``  -- a neo-Hookean equilibrium plus two neo-Hookean Maxwell
-  branches with linear (Newtonian) creep potentials, mapped onto the same
-  interpolation values;
-* ``nn``     -- the nonparametric part is a neural network: one one-hidden-layer
+* ``zener`` -- a neo-Hookean equilibrium plus neo-Hookean Maxwell branches with
+  linear (Newtonian) creep potentials, mapped onto the interpolation values;
+* ``nn``    -- the nonparametric part is a neural network: one one-hidden-layer
   tanh MLP per (branch, function) maps the invariant to the interpolation
   values at the solver nodes.  The solver, its analytic sensitivities, the
   residual and the protocol are unchanged; the Jacobian is
   ``J_nodes @ d(nodes)/d(weights)``.
 
-Run (equilibrium):
-  python -I fit_vhb.py --mode eq --model spline --tree runs/author_tree \
-    --fit-dir runs/author_tree/fe_solver/input/fit --iters 30 \
-    --init-scale 0.25 --out results/fit_eq_spline
-
 Run (Maxwell, after the equilibrium values were written into interp_neq):
-  python -I fit_vhb.py --mode neq --model spline --rates ldot0p15,ldot1p5,ldot15p0 \
-    ... --iters 60 --out results/fit_neq_spline
+  python -I fit_vhb.py --mode neq --model zener --tree runs/author_tree \
+    --fit-dir runs/author_tree/fe_solver/input/fit3 --iters 40 --nbranches 3 \
+    --init-zener ... --out results/fit_zener3
 """
 
 from __future__ import annotations
@@ -70,11 +63,6 @@ def neq_columns(nb=2):
         cols += list(range(o + 9, o + 17))   # I2 values
         cols += [o + 18, o + 19]             # creep values
     return cols
-
-
-def eq_columns():
-    # 19 columns: I1 values, I1 last point, I2 values, I2 last point
-    return list(range(12)) + list(range(13, 18))
 
 
 def write_eq_values(interp_dir, i1, i2):
@@ -450,7 +438,7 @@ class NeuralConstitutive:
             # residual form: the correction vanishes for a zero last layer, so
             # a Zener warm start is reproduced exactly; softplus keeps the
             # correction bounded below and the final clamp keeps the node
-            # values non-negative (the spline fit's projection does the same)
+            # values non-negative (the same projection used by the baseline)
             corr = self.torch.nn.functional.softplus(z @ W2 + b2[0]) - self.log2
             out.append(self.torch.clamp(
                 s["base"] + s["scale"] * corr, min=0.0))
@@ -494,17 +482,16 @@ class NeuralConstitutive:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", required=True, choices=["eq", "neq"])
-    ap.add_argument("--model", required=True, choices=["spline", "zener", "nn"])
+    ap.add_argument("--mode", required=True, choices=["neq"])
+    ap.add_argument("--model", required=True, choices=["zener", "nn"])
     ap.add_argument("--tree", required=True)
     ap.add_argument("--fit-dir", required=True)
     ap.add_argument("--solver", default=None)
     ap.add_argument("--experiments", nargs="*", default=None,
-                    help="experiment keys (default: eq for mode eq, otherwise all training rates)")
+                    help="experiment keys (default: all training rates)")
     ap.add_argument("--iters", type=int, default=30)
     ap.add_argument("--nbranches", type=int, default=2,
                     help="number of Maxwell branches in the solver setup")
-    ap.add_argument("--init-scale", type=float, default=1.0)
     ap.add_argument("--lambda0", type=float, default=1e-2)
     ap.add_argument("--max-rel-step", type=float, default=0.5)
     ap.add_argument("--line-search", type=int, default=0,
@@ -549,9 +536,6 @@ def main():
                          "regression and writes these weights instead")
     args = ap.parse_args()
 
-    if args.mode == "eq" and args.model != "spline":
-        raise SystemExit("the zener model is only defined for the neq mode")
-
     tree = os.path.abspath(args.tree)
     fit = os.path.abspath(args.fit_dir)
     solver = args.solver or os.path.join(tree, "fe_solver", "build", "variants", "platewithhole")
@@ -561,27 +545,23 @@ def main():
     with open(os.path.join(fit, "experiments.json")) as f:
         table = json.load(f)
 
-    if args.mode == "eq":
-        keys = args.experiments or ["eq"]
-        interp = table["eq"]["interp"]
-    else:
-        keys = args.experiments or ["ldot0p15", "ldot1p5", "ldot15p0"]
-        interp = table["ldot0p15"]["interp"]
-        if args.set_eq_from:
-            i1, i2 = read_eq_values(args.set_eq_from)
-            write_eq_values(interp, i1, i2)
-        if args.set_eq_nh is not None:
-            x = i1_nodes(interp, kind="eq")
-            i2 = np.loadtxt(os.path.join(interp, EQ_I2))
-            write_eq_values(interp, 0.5 * args.set_eq_nh * (x - 3.0),
-                            np.zeros_like(i2))
-        if args.init_zener:
-            vals = [float(v) for v in args.init_zener.split(",")]
-            if len(vals) != 2 * args.nbranches:
-                raise SystemExit(
-                    f"--init-zener expects {2 * args.nbranches} values "
-                    f"(mu1..mu{args.nbranches},c1..c{args.nbranches})")
-            write_zener(interp, vals, args.nbranches)
+    keys = args.experiments or ["ldot0p15", "ldot1p5", "ldot15p0"]
+    interp = table["ldot0p15"]["interp"]
+    if args.set_eq_from:
+        i1, i2 = read_eq_values(args.set_eq_from)
+        write_eq_values(interp, i1, i2)
+    if args.set_eq_nh is not None:
+        x = i1_nodes(interp, kind="eq")
+        i2 = np.loadtxt(os.path.join(interp, EQ_I2))
+        write_eq_values(interp, 0.5 * args.set_eq_nh * (x - 3.0),
+                        np.zeros_like(i2))
+    if args.init_zener:
+        vals = [float(v) for v in args.init_zener.split(",")]
+        if len(vals) != 2 * args.nbranches:
+            raise SystemExit(
+                f"--init-zener expects {2 * args.nbranches} values "
+                f"(mu1..mu{args.nbranches},c1..c{args.nbranches})")
+        write_zener(interp, vals, args.nbranches)
 
     for k in keys:
         ensure_prepared(table[k], solver, calib_input, args.out)
@@ -596,45 +576,7 @@ def main():
                                       solver, calib_input)]
 
     # ---- parameterisation ----
-    if args.mode == "eq":
-        i1, i2 = read_eq_values(interp)
-        if args.init_scale != 1.0:
-            i1, i2 = i1 * args.init_scale, i2 * args.init_scale
-            write_eq_values(interp, i1, i2)
-        columns = eq_columns()
-        n_params = 17
-
-        def get_theta():
-            a, b = read_eq_values(interp)
-            return np.concatenate([a, b])
-
-        def put_theta(theta):
-            write_eq_values(interp, theta[:12], theta[12:])
-
-        def chain(theta):
-            return np.eye(17)
-
-    elif args.model == "spline":
-        nb = args.nbranches
-        columns = neq_columns(nb)
-        n_params = 18 * nb
-        if args.init_scale != 1.0:
-            br = read_neq_values(interp, nb)
-            for b in br:
-                for k in br[b]:
-                    br[b][k] = br[b][k] * args.init_scale
-            write_neq_values(interp, br)
-
-        def get_theta():
-            return neq_vector(read_neq_values(interp, nb), nb)
-
-        def put_theta(theta):
-            write_neq_values(interp, neq_branches_from_vector(theta, nb))
-
-        def chain(theta):
-            return np.eye(18 * nb)
-
-    elif args.model == "nn":
+    if args.model == "nn":
         import torch
 
         nb = args.nbranches

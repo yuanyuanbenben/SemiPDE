@@ -7,7 +7,7 @@ applied where noted).
 
 Run:  python -I collect_eval.py --input runs/author_tree/calibration/input \
         --fit-dir runs/author_tree/fe_solver/input/fit --rate ldot7p5 \
-        --out results/eval_spline/curves_ldot7p5.npz
+        --out results/eval_nn/curves_ldot7p5.npz
 """
 
 from __future__ import annotations

@@ -1,12 +1,12 @@
 """Plot the calibrated constitutive functions of the two model families.
 
 Compares the identified equilibrium values and the 18 identified Maxwell
-values per branch of the spline model with the linear (neo-Hookean / Newtonian)
+values per branch of the neural model with the linear (neo-Hookean / Newtonian)
 Zener model written onto the same interpolation grid.  The branch count is
 read from the interpolation folder, so both the 2- and 3-branch fits work.
 
 Run:  python -I plot_functions.py \
-        --spline results/fit_neq_spline/interp_neq \
+        --interp results/fit_nn3/interp_neq \
         --zener  results/fit_neq_zener/interp_neq \
         --mu-eq 0.0187 --out results/figures
 """
@@ -22,7 +22,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-SPLINE = "#0072B2"
+PRIMARY = "#0072B2"
 ZENER = "#E69F00"
 EQ = "#009E73"
 EXTRA = ["#D55E00", "#CC79A7", "#56B4E9"]
@@ -55,11 +55,11 @@ def branch_files(d, b):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--spline", required=True)
+    ap.add_argument("--interp", required=True)
     ap.add_argument("--zener", required=True)
     ap.add_argument("--mu-eq", type=float, default=0.0187)
-    ap.add_argument("--primary-label", default="spline",
-                    help="legend label of the --spline (primary) values")
+    ap.add_argument("--primary-label", default="SemiPDE",
+                    help="legend label of the --interp (primary) values")
     ap.add_argument("--out", required=True)
     ap.add_argument("--extra", action="append", default=[],
                     help="name:interp-dir overlay for the branch panels "
@@ -73,7 +73,7 @@ def main():
 
     nb = 0
     while os.path.exists(os.path.join(
-            args.spline, f"interpolationValues_ISOCHORIC_NONEQSEF_{nb}_I1.txt")):
+            args.interp, f"interpolationValues_ISOCHORIC_NONEQSEF_{nb}_I1.txt")):
         nb += 1
     n_panels = 2 + 2 * nb
     ncol = 3
@@ -82,15 +82,15 @@ def main():
                              squeeze=False)
     panels = list(axes.flat)
 
-    x1 = read_domain(os.path.join(args.spline,
+    x1 = read_domain(os.path.join(args.interp,
                                   "interpolationDomain_ISOCHORIC_SEF_I1.txt")) - 3.0
-    x2 = read_domain(os.path.join(args.spline,
+    x2 = read_domain(os.path.join(args.interp,
                                   "interpolationDomain_ISOCHORIC_SEF_I2_POLYCONVEX.txt"))
-    w1 = read_values(os.path.join(args.spline, "interpolationValues_ISOCHORIC_SEF_I1.txt"))
-    w2 = read_values(os.path.join(args.spline,
+    w1 = read_values(os.path.join(args.interp, "interpolationValues_ISOCHORIC_SEF_I1.txt"))
+    w2 = read_values(os.path.join(args.interp,
                                   "interpolationValues_ISOCHORIC_SEF_I2_POLYCONVEX.txt"))
     ax = panels[0]
-    ax.plot(x1, w1, "o-", color=SPLINE, lw=1.6, ms=4,
+    ax.plot(x1, w1, "o-", color=PRIMARY, lw=1.6, ms=4,
             label=f"{args.primary_label} values")
     ax.plot(x1, 0.5 * args.mu_eq * x1, color=ZENER, lw=1.8, ls="--",
             label="neo-Hookean reference")
@@ -101,7 +101,7 @@ def main():
     style(ax)
 
     ax = panels[1]
-    ax.plot(x2, w2, "o-", color=SPLINE, lw=1.6, ms=4,
+    ax.plot(x2, w2, "o-", color=PRIMARY, lw=1.6, ms=4,
             label=f"{args.primary_label} values")
     ax.axhline(0, color=ZENER, lw=1.8, ls="--", label="W$_2$ = 0 reference")
     ax.set_title(r"equilibrium  $W_2(I_{2b,\mathrm{poly}})$", fontsize=10)
@@ -112,12 +112,12 @@ def main():
     for b in range(nb):
         ax = panels[2 + 2 * b]
         xb = read_domain(os.path.join(
-            args.spline, f"interpolationDomain_ISOCHORIC_NONEQSEF_{b}_I1.txt")) - 3.0
-        names = branch_files(args.spline, b)
-        yb = read_values(os.path.join(args.spline, names["I1"]))
+            args.interp, f"interpolationDomain_ISOCHORIC_NONEQSEF_{b}_I1.txt")) - 3.0
+        names = branch_files(args.interp, b)
+        yb = read_values(os.path.join(args.interp, names["I1"]))
         z_names = branch_files(args.zener, b)
         yz = read_values(os.path.join(args.zener, z_names["I1"]))
-        ax.plot(xb, yb, "o-", color=SPLINE, lw=1.6, ms=4,
+        ax.plot(xb, yb, "o-", color=PRIMARY, lw=1.6, ms=4,
                 label=args.primary_label)
         ax.plot(xb, yz, color=ZENER, lw=1.8, ls="--", label="Zener (NH)")
         for k, (name, d) in enumerate(extras):
@@ -134,11 +134,11 @@ def main():
 
         ax = panels[2 + 2 * b + 1]
         dom = read_domain(os.path.join(
-            args.spline,
+            args.interp,
             f"interpolationDomain_CREEP_POTENTIAL_I1tau2_MINUS_{b}_3I2tau.txt"))
-        yb = read_values(os.path.join(args.spline, names["creep"]))
+        yb = read_values(os.path.join(args.interp, names["creep"]))
         yz = read_values(os.path.join(args.zener, z_names["creep"]))
-        ax.plot(dom, yb, "o-", color=SPLINE, lw=1.6, ms=4,
+        ax.plot(dom, yb, "o-", color=PRIMARY, lw=1.6, ms=4,
                 label=args.primary_label)
         ax.plot(dom, yz, color=ZENER, lw=1.8, ls="--", label="Zener (linear)")
         for k, (name, d) in enumerate(extras):

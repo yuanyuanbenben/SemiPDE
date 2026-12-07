@@ -1,4 +1,4 @@
-"""Create a writable fit tree for calibrating the VHB spline model.
+"""Create a writable fit tree for calibrating the VHB interpolation tree.
 
 Copies the equilibrium and viscoelastic interpolation folders and builds one
 private .prm per experiment (the runner mutates the .prm, so concurrent runs

@@ -76,6 +76,6 @@ python -I scripts/plot_comparison.py \
     --series "SemiPDE:results/eval_nn3" --series "Zener:results/eval_zener3" \
     --rates $RATES --out results/figures
 python -I scripts/plot_functions.py \
-    --spline results/fit_nn3/interp_neq --zener results/fit_zener3/interp_neq \
+    --interp results/fit_nn3/interp_neq --zener results/fit_zener3/interp_neq \
     --primary-label "SemiPDE" --out results/figures
 ```
