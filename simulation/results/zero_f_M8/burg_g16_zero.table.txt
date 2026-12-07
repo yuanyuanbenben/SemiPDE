@@ -1,0 +1,40 @@
+== estimation and prediction ==
+  method  sigma     M         n    |dtheta|   f rel.err    u approx         R_n
+cascading    0.1     8      1280   2.092e-02   1.234e+00   1.060e-01         nan
+cascading    0.5     8      1280   2.593e-02   1.226e+00   1.506e-01         nan
+ nonpara    0.1     8      1280         nan         nan   6.152e-02         nan
+ nonpara    0.5     8      1280         nan         nan   1.244e-01         nan
+    ours    0.1     8      1280   2.598e-03   1.247e-01   8.413e-03       0.490
+    ours    0.5     8      1280   1.343e-02   4.732e-01   3.808e-02       1.204
+    para    0.1     8      1280   2.211e-03   0.000e+00   2.062e-03         nan
+    para    0.5     8      1280   1.101e-02   0.000e+00   1.027e-02         nan
+    pinn    0.1     8      1280   4.916e-03   8.600e-02   2.304e-02         nan
+    pinn    0.5     8      1280   1.478e-02   2.291e-01   1.002e-01         nan
+
+== size control (R_n = sqrt(J(F)), width m = 64) ==
+  empirical growth exponent q_hat = nan at m=64  (n/a)
+  sieve: n=1280, m=64, R_n=2.805
+    radius      R_n/R_max = 25.22   (VIOLATED), R_max=0.1112
+    omega+eps   9.055e+00   vs n^-A = 7.813e-04
+    tangent     7.266e+00   vs n^-A = 7.813e-04
+    hessian     not covered: the paper states no ReLU bound for H_m
+    sufficient width: C_m = 48, m >= n^C_m = 1.400e+149 (far beyond any attainable network)
+
+== comparison with the baselines ==
+  errors x 1e-2; `--` is not a zero but a quantity the method does not define
+
+  sigma=0.1  M=8  n=1280  reps=50
+    method            u_err    theta_err      f_err
+    SemiPDE          0.841        0.260       12.474
+    Baseline 1       0.206        0.221        0.000
+    Baseline 2       6.152         --           --  
+    Baseline 3       2.304        0.492        8.600
+    cascading       10.599        2.092      123.375
+
+  sigma=0.5  M=8  n=1280  reps=50
+    method            u_err    theta_err      f_err
+    SemiPDE          3.808        1.343       47.315
+    Baseline 1       1.027        1.101        0.000
+    Baseline 2      12.444         --           --  
+    Baseline 3      10.017        1.478       22.913
+    cascading       15.063        2.593      122.578

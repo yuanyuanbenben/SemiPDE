@@ -26,12 +26,22 @@ the vertical displacement at eight hole-edge points on the 96-cell mesh.
 
 ## Model
 
-Each Maxwell branch carries an equilibrium energy `W_1(I_1) + W_2(I_2b,poly)`
-and a creep potential `Phi(I_1(tau^2) - 3 I_2(tau))`, all evaluated on the
-solver's interpolation nodes. The neural network replaces only these node
-values:
+The model is written as explicit viscosity plus neural elastic response:
 
-- one tanh MLP (width 8) per branch and function, 225 weights for three branches;
+```
+theta = (eta_1, eta_2, eta_3) = (14.8346, 0.0687155, 1.14145) MPa s,
+Phi_b(q) = q / (6 eta_b),
+f = (g_{b,1}, g_{b,2})_{b=1,2,3}.
+```
+
+Each Maxwell branch carries six elastic response functions `g_{b,k}` represented
+by width-8 tanh MLPs (two per branch, 150 weights for three branches) and the
+linear creep potential above.  The stored checkpoint has 225 network weights
+because it also carries a redundant creep MLP; the affine intercept of that
+potential was removed without changing the five-rate predictions (max relative
+difference 4.1e-12; `results/effective_parameter_audit.json`,
+`results/legacy_equivalence.json`).
+
 - output `node = base + scale * (softplus(MLP) - softplus(0))`, clamped at zero;
 - the last layer is zero-initialised, so the initial network is bit-identical to
   the converged Zener solution. This warm start is necessary: the solver loses
@@ -55,8 +65,8 @@ better):
 
 | model | parameters | total | 0.15 | 1.5 | 3.75 | 7.5 | 15 |
 |---|---|---|---|---|---|---|---|
-| **SemiPDE (NN, 3 branches)** | 225 | **86.1** | 2.1 | 7.8 | 63.0 | 6.5 | 6.6 |
-| SemiPDE (NN, 2 branches) | 150 | 132.0 | 8.3 | 16.1 | 82.7 | 17.0 | 7.9 |
+| **SemiPDE (eta + NN, 3 branches)** | 150 + 3 eta | **86.1** | 2.1 | 7.8 | 63.0 | 6.5 | 6.6 |
+| SemiPDE (eta + NN, 2 branches) | 100 + 2 eta | 132.0 | 8.3 | 16.1 | 82.7 | 17.0 | 7.9 |
 | Zener, 3 branches | 6 | 241.9 | 12.3 | 47.4 | 105.8 | 43.7 | 32.7 |
 | Zener, 2 branches | 4 | 288.2 | 14.0 | 52.2 | 110.7 | 56.9 | 54.4 |
 | released interpolation (uncalibrated) | — | 2582.8 | — | — | — | — | — |
@@ -89,6 +99,8 @@ results/nn2/             two-branch network
 results/zener3/, zener2/ Zener baselines (same metric and curve format)
 results/released/        uncalibrated released values, evaluated
 results/comparison.csv   per-rate force/displacement errors for all models
+results/viscosity_parameters.csv  explicit eta_b for the adopted network
+results/effective_parameter_audit.json, legacy_equivalence.json
 results/figures/         paper figures
 ```
 

@@ -813,6 +813,8 @@ def fit_baseline(
     refit_epochs: int = 300,
     theta_init: str = "zero",
     pinn_select: str = "train",
+    pinn_lambda_data: float = 1.0,
+    pinn_lambda_ic: float = 1.0,
     batch_size: Optional[int] = None,
     cascading_lam: float = 100.0,
     cascading_mu: float = 1e-4,
@@ -942,6 +944,8 @@ def fit_baseline(
             n_trajectories=len(curves),
             hidden=pinn_hidden,
             theta=theta,
+            lambda_data=pinn_lambda_data,
+            lambda_ic=pinn_lambda_ic,
             seed=seed,
         )
         out = fit_pinn(

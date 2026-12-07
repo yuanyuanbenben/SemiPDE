@@ -1,0 +1,66 @@
+{
+ "source_fit": "results/fit_nn3_w8_es",
+ "model": "adopted neural network (width 8, early-stopped iteration 8)",
+ "creep_order": 1,
+ "effective_parameter": "eta_b = 1 / (6 c_b)",
+ "branches": [
+  {
+   "branch": 0,
+   "q_nodes": [
+    0.0,
+    1.0
+   ],
+   "potential_nodes": [
+    0.0027408182517,
+    0.013975791336
+   ],
+   "slope_c": 0.0112349730843,
+   "intercept_d": 0.0027408182517,
+   "eta_MPa_s": 14.834629813183119,
+   "linear_nodes": [
+    0.0,
+    0.0112349730843
+   ],
+   "slope_error": 0.0
+  },
+  {
+   "branch": 1,
+   "q_nodes": [
+    0.0,
+    1.0
+   ],
+   "potential_nodes": [
+    1.8104304235,
+    4.2358908939
+   ],
+   "slope_c": 2.4254604704,
+   "intercept_d": 1.8104304235,
+   "eta_MPa_s": 0.0687154743194724,
+   "linear_nodes": [
+    0.0,
+    2.4254604704
+   ],
+   "slope_error": 0.0
+  },
+  {
+   "branch": 2,
+   "q_nodes": [
+    0.0,
+    1.0
+   ],
+   "potential_nodes": [
+    0.024298163392,
+    0.17031113798
+   ],
+   "slope_c": 0.146012974588,
+   "intercept_d": 0.024298163392,
+   "eta_MPa_s": 1.1414510740360198,
+   "linear_nodes": [
+    0.0,
+    0.146012974588
+   ],
+   "slope_error": 0.0
+  }
+ ],
+ "note": "The affine intercept is removed in interp_neq_linear; the derivative, and hence the FEM evolution, is unchanged."
+}

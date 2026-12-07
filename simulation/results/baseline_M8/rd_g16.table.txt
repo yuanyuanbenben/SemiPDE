@@ -1,4 +1,3 @@
-
 == estimation and prediction ==
   method  sigma     M         n    |dtheta|   f rel.err    u approx         R_n
 cascading    0.1     8      1280   1.153e-02   6.403e-01   7.339e-02         nan
@@ -10,7 +9,7 @@ cascading    0.5     8      1280   9.619e-03   9.848e-01   1.640e-01         nan
     para    0.1     8      1280   3.041e-02   1.000e+00   2.229e-01         nan
     para    0.5     8      1280   2.471e-02   1.000e+00   2.231e-01         nan
     pinn    0.1     8      1280   1.323e-02   3.108e-01   8.811e-02         nan
-    pinn    0.5     8      1280   1.489e-02   9.866e-01   1.808e-01         nan
+    pinn    0.5     8      1280   1.432e-02   9.707e-01   8.852e-02         nan
 
 == size control (R_n = sqrt(J(F)), width m = 64) ==
   empirical growth exponent q_hat = nan at m=64  (n/a)
@@ -37,5 +36,5 @@ cascading    0.5     8      1280   9.619e-03   9.848e-01   1.640e-01         nan
     SemiPDE          2.870        0.828       86.125
     Baseline 1      22.310        2.471      100.000
     Baseline 2       9.539         --           --  
-    Baseline 3      18.079        1.489       98.655
+    Baseline 3       8.852        1.432       97.068
     cascading       16.404        0.962       98.483

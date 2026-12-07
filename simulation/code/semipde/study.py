@@ -61,7 +61,7 @@ import numpy as np
 import torch
 
 from .config import CaseConfig
-from .data import TRUTH, generate, split_trajectories
+from .data import TRUTH, balanced_z_values, generate, split_trajectories
 from .grids import TimeGrid
 from .inference import estimate_covariance
 from .metrics import (flat_param, interval_report, qq_points, studentized,
@@ -146,7 +146,8 @@ class Study:
 # generating, fitting, scoring
 # ---------------------------------------------------------------------------
 def generate_split(spec, cfg: CaseConfig, *, seed: int = 0, device=None,
-                   method: str = "rk4", noise_seed: Optional[int] = None):
+                   method: str = "rk4", noise_seed: Optional[int] = None,
+                   stratify_z: bool = False):
     """Reference trajectories, split into train/validation/test.
 
     The split is by *curve*, not by point: every trajectory is either fitted or
@@ -160,7 +161,8 @@ def generate_split(spec, cfg: CaseConfig, *, seed: int = 0, device=None,
     traj = generate(spec, cfg, n_curves=cfg.M + cfg.n_val + cfg.n_test,
                     seed=seed, device=device, method=method,
                     noise_seed=noise_seed)
-    return split_trajectories(traj, cfg.M, cfg.n_val, cfg.n_test, seed=seed)
+    return split_trajectories(traj, cfg.M, cfg.n_val, cfg.n_test, seed=seed,
+                              stratify_z=stratify_z)
 
 
 def fit(
@@ -181,6 +183,7 @@ def fit(
     verbose: bool = False,
     noise_seed: Optional[int] = None,
     true_f: str = "truth",
+    stratify_z: bool = False,
 ):
     """Generate, split, fit.  Returns ``(model, split, result)``.
 
@@ -199,7 +202,8 @@ def fit(
     traj = generate(spec, cfg, n_curves=cfg.M + cfg.n_val + cfg.n_test, seed=seed,
                     f=(None if true_f == "zero" else TRUTH),
                     device=device, method=solve_method, noise_seed=noise_seed)
-    split = split_trajectories(traj, cfg.M, cfg.n_val, cfg.n_test, seed=seed)
+    split = split_trajectories(traj, cfg.M, cfg.n_val, cfg.n_test, seed=seed,
+                               stratify_z=stratify_z)
     model = ProfilingModel(spec, cfg, network=network, seed=seed, device=device)
     with warnings.catch_warnings():
         warnings.simplefilter("always", RuntimeWarning)
@@ -304,6 +308,52 @@ def score_common(model, split, spec, *, mech_reference=None) -> Dict[str, float]
         "mech_error": mech,
         "u_rms": float(noisy.sqrt()),
         "u_approx": float(approx.sqrt()),
+    }
+
+
+def mechanism_curve(spec, cfg, split, model, n_probe: int = 200) -> Dict[str, object]:
+    """Fitted and true mechanism on a fixed probe, for the paper's figure.
+
+    For state-reading mechanisms (Cases 1 and 4) the probe is a uniform grid
+    over the clean training-state support; for coordinate-reading mechanisms
+    (Case 2) it is the solver grid.  The returned arrays are the ones the
+    mechanism-recovery figure is drawn from, so the figure can be regenerated
+    from the stored JSONL without the model weights.
+    """
+    dtype = split.train.clean.dtype
+    device = split.train.clean.device
+    shape = tuple(cfg.grid.shape)
+    gsize = int(np.prod(shape))
+    reads_state = (getattr(spec, "mechanism_inputs", "state") == "state"
+                   and spec.__class__.__name__ != "ForcedBurgers")
+    with torch.no_grad():
+        if reads_state:
+            vals = split.train.clean.reshape(-1)
+            lo, hi = float(vals.min()), float(vals.max())
+            inp = torch.linspace(lo, hi, n_probe, dtype=dtype, device=device)
+            n_batch = int(np.ceil(n_probe / gsize))
+            padded = inp.new_full((n_batch * gsize,), float(inp[-1]))
+            padded[:n_probe] = inp
+            u = padded.reshape(n_batch, cfg.d_y, *shape)
+            z = torch.zeros(n_batch, dtype=dtype, device=device)
+            f = model.mechanism(u, z).reshape(-1)[:n_probe]
+            f0 = spec.truth_f(u, z).reshape(-1)[:n_probe]
+            x = inp
+            kind = "state"
+        else:
+            u = torch.zeros((1, cfg.d_y, *shape), dtype=dtype, device=device)
+            z = torch.zeros(1, dtype=dtype, device=device)
+            coords = model._coordinates_for(u)
+            f = model.mechanism(u, z).reshape(-1)
+            f0 = spec.truth_f(u, z).reshape(-1)
+            x = coords.reshape(-1, coords.shape[-1])[:, 0]
+            kind = "location"
+    return {
+        "kind": kind,
+        "input": [float(v) for v in x.cpu()],
+        "f_hat": [float(v) for v in f.cpu()],
+        "f_true": [float(v) for v in f0.cpu()],
+        "support": [float(x.min()), float(x.max())],
     }
 
 
@@ -452,6 +502,8 @@ def _job_estimate_or_inference(study: Study, job: Mapping,
             lambda_n=args.lambda_n, stopping_tau=args.stopping_tau,
             device=args.device, solve_method=args.solve_method,
             noise_seed=(rep if fixed else None), true_f=true_f,
+            stratify_z=bool(getattr(args, "z_stratified", False)
+                            and study.key in ("burg", "advz")),
         )
     else:
         # The same design and the same noise as the proposal gets for this
@@ -463,8 +515,10 @@ def _job_estimate_or_inference(study: Study, job: Mapping,
                         f=(None if true_f == "zero" else TRUTH),
                         method=args.solve_method,
                         noise_seed=(rep if fixed else None))
-        split = split_trajectories(traj, cfg.M, cfg.n_val, cfg.n_test,
-                                   seed=fit_seed)
+        split = split_trajectories(
+            traj, cfg.M, cfg.n_val, cfg.n_test, seed=fit_seed,
+            stratify_z=bool(getattr(args, "z_stratified", False)
+                            and study.key in ("burg", "advz")))
         from .baselines import fit_baseline
         model, result = fit_baseline(
             method, spec, cfg, split,
@@ -478,6 +532,8 @@ def _job_estimate_or_inference(study: Study, job: Mapping,
                                 else args.epochs)),
             theta_init=args.pinn_theta_init,
             pinn_select=args.pinn_select,
+            pinn_lambda_data=args.pinn_lambda_data,
+            pinn_lambda_ic=args.pinn_lambda_ic,
             cascading_lam=args.cascading_lam,
             cascading_mu=args.cascading_mu,
             cascading_modes=args.cascading_modes,
@@ -512,6 +568,11 @@ def _job_estimate_or_inference(study: Study, job: Mapping,
     # whose absence is the experiment; see ``score_common``.
     rec.update(score(study, model, split, spec,
                      mech_reference=("zero" if true_f == "zero" else None)))
+    if method == "ours" and job["part"] == "estimate":
+        # The mechanism-recovery figure needs the fitted curve, which the
+        # scalar ``mech_error`` does not retain.  Only the proposal is
+        # exported: the baselines do not define the same unknown.
+        rec["mech_curve"] = mechanism_curve(spec, cfg, split, model)
     if method == "cascading":
         # The two smoothing parameters and the two basis sizes are what the
         # estimate is conditional on, so the row carries them: the same case can
@@ -536,9 +597,12 @@ def _job_estimate_or_inference(study: Study, job: Mapping,
     # does.  Note the consequence recorded in docs/size.md -- under ``fixed``
     # ``se`` depends on the model and the one design and nothing else, so its
     # spread across repetitions is not evidence about the design.
+    z_plan = (balanced_z_values(M)
+              if bool(getattr(args, "z_stratified", False))
+              and study.key in ("burg", "advz") else None)
     inf = generate(spec, cfg, n_curves=M,
                    seed=10_000 + args.seed + (0 if fixed else rep),
-                   device=args.device)
+                   device=args.device, z_values=z_plan)
     t0 = time.time()
     res = estimate_covariance(
         model, inf, delta=args.delta, epochs=args.inf_epochs, lr=args.inf_lr,
@@ -733,6 +797,7 @@ def config_record(study: Study, cfg: CaseConfig, args: argparse.Namespace,
         "hidden": list(cfg.hidden), "normalize": bool(cfg.normalize),
         "init": cfg.init, "theta_init": cfg.theta_init,
         "seed": int(args.seed), "design_policy": args.design_policy,
+        "z_stratified": bool(getattr(args, "z_stratified", False)),
         "true_f": getattr(args, "true_f", "truth"),
         "n_t": int(cfg.time.n_obs), "t_end": float(cfg.time.t1),
         "grid": list(cfg.grid.shape), "n_x": int(cfg.grid.shape[0]),
@@ -763,6 +828,8 @@ def config_record(study: Study, cfg: CaseConfig, args: argparse.Namespace,
         # ``configs_agree`` skips absent keys by design.
         "pinn_select": str(getattr(args, "pinn_select", "train")),
         "pinn_theta_init": str(getattr(args, "pinn_theta_init", "zero")),
+        "pinn_lambda_data": float(getattr(args, "pinn_lambda_data", 1.0)),
+        "pinn_lambda_ic": float(getattr(args, "pinn_lambda_ic", 1.0)),
     }
 
 
@@ -1381,6 +1448,12 @@ def build_parser(study: Study, description: Optional[str] = None) -> argparse.Ar
                         "held-out curves have no trained solution network, so "
                         "a held-out loss selects the initialisation; 'val' and "
                         "'final' are diagnostics")
+    p.add_argument("--pinn-lambda-data", type=float, default=1.0,
+                   help="weight of the PINN observation term "
+                        "(`loss = residual + lambda_data * data + "
+                        "lambda_ic * ic`); the legacy value is 1")
+    p.add_argument("--pinn-lambda-ic", type=float, default=1.0,
+                   help="weight of the PINN initial-condition term")
     p.add_argument("--cascading-lam", type=float, default=100.0,
                    help="weight of the PDE-residual penalty in parameter "
                         "cascading's inner criterion (the method's smoothing "
@@ -1645,6 +1718,8 @@ def build_parser(study: Study, description: Optional[str] = None) -> argparse.Ar
                         "efficiency loss is what is being measured.  Every "
                         "estimator is still run unchanged, so the rows are not "
                         "comparable with a 'truth' run: use its own --out")
+    p.add_argument("--z-stratified", action="store_true",
+                   help="force both Z signs into the training set (Burgers / Adv.-Z)")
     p.add_argument("--design-policy", default="follow",
                    choices=("follow", "fixed"),
                    help="what a repetition varies.  'follow' (the default, and "
