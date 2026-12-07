@@ -1,15 +1,21 @@
 # Real-data applications
 
-Two applications of the framework, each in its own self-contained directory:
+## Code layout
 
-- [`invitro_cell/`](invitro_cell/) — PC-3 in-vitro cell culture (scratch assay),
-  with linear and porous diffusion variants. Data, code, results and figures are
-  included.
-- [`vhb/`](vhb/) — multi-rate viscoelasticity of VHB 4905 on a three-dimensional
-  finite-element model. Code, calibrated parameters, results and figures are
-  included; the external finite-element solver and the experimental data are
-  obtained from the authors' public release.
+```
+invitro_cell/     PC-3 scratch assay: code, data, fitted results, figures
+vhb/              VHB 4905 multi-rate viscoelasticity: code, fitted models,
+                  results, figures
+```
+
+Each directory is self-contained.  The VHB finite-element solver and the
+experimental data are obtained from the authors' public release; the paths and
+commands are in `vhb/README.md`.
+
+## Workflow
+
+- Cell assay: see `invitro_cell/README.md`.
+- VHB 4905: see `vhb/README.md`.
 
 Both applications estimate an unknown nonparametric component jointly with a
-small number of physical parameters. The README in each directory gives the
-data split, the model, the result tables and the reproduction commands.
+small number of physical parameters.
