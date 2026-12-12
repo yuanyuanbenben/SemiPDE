@@ -19,7 +19,7 @@ realdata/
     realdata/realdata1/      preprocessed traindata.npy / testdata.npy and the
                              raw xlsx supplements
     runs/realdata_cell/      fitted JSON files and *_ours_model.pt
-    figures/                 cell-mechanism figure
+    figures/                 cell figures
   vhb/
     scripts/                 data audit, run-tree setup, calibration,
                              five-rate evaluation and plotting
