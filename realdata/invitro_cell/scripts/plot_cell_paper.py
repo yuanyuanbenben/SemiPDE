@@ -77,16 +77,16 @@ def plot_mechanism():
     fig, ax = plt.subplots(figsize=(4.0, 3.25), constrained_layout=True)
     x = np.linspace(X_LO, X_HI, 401)
     u_phys = x * 1e-3
-    for variant, color, label in (("linear", PRIMARY, "linear"),
-                                  ("porous", SECOND, "porous")):
+    for variant, color, idx in (("linear", PRIMARY, "1"),
+                                ("porous", SECOND, "2")):
         _, config, model = load_ours(variant)
         f_phys = mechanism(model, config, x) * 1e-3
         _, lam = logistic_params(variant)
         log_phys = lam * u_phys * (1.0 - u_phys / K_PHYS)
         ax.plot(x, f_phys * 1e5, color=color, lw=2.0,
-                label=f"SemiPDE ({label})")
+                label=f"SemiPDE {idx}")
         ax.plot(x, log_phys * 1e5, color=color, lw=1.8, ls="--",
-                label=f"Logistic ({label})")
+                label=f"Benchmark {idx}")
     ax.set_xlim(X_LO, X_HI)
     ax.set_ylim(0.0, 3.0)
     ax.set_xlabel(r"density $u$ ($10^{-3}$ cells $\mu$m$^{-2}$)", fontsize=9)
@@ -125,25 +125,29 @@ def plot_density():
     x, data, ours, logi = predict_density("linear")
     times = [0, 24, 48]
     idx = [0, 2, 4]
-    fig, axes = plt.subplots(1, 3, figsize=(10.2, 3.0),
+    fig, axes = plt.subplots(1, 3, figsize=(9.6, 2.9),
                              sharey=True, constrained_layout=True)
-    ymax = max(data.max(), ours.max(), logi.max()) * 1.08
-    for ax, t, k in zip(axes, times, idx):
-        ax.plot(x, data[k], "o", color=BLACK, ms=4.0, mec="white",
-                mew=0.5, label="experiment", zorder=3)
-        if k > 0:
-            ax.plot(x, ours[k], color=PRIMARY, lw=2.0, label="SemiPDE")
-            ax.plot(x, logi[k], color=BENCH, lw=1.8, ls="--", label="Logistic")
-        ax.set_title(f"$t = {t}$ h", fontsize=10)
+    ymax = max(data.max(), ours.max(), logi.max()) * 1e3 * 1.08
+    for ax, t, i in zip(axes, times, idx):
+        ax.plot(x, data[i] * 1e3, "o", color=BLACK, ms=4.0, mec="white",
+                mew=0.5, label="Experiment", zorder=3)
+        if i > 0:
+            ax.plot(x, ours[i] * 1e3, color=PRIMARY, lw=2.0,
+                    label="SemiPDE 1")
+            ax.plot(x, logi[i] * 1e3, color=BENCH, lw=1.8, ls="--",
+                    label="Benchmark 1")
+        ax.set_title(f"$t = {t}$ h", fontsize=9.5)
         ax.set_xlim(0, 1900)
         ax.set_ylim(0, ymax)
-        ax.set_xlabel(r"position $x$ ($\mu$m)", fontsize=9)
+        ax.set_yticks([0.0, 0.5, 1.0, 1.5, 2.0])
+        ax.set_xlabel(r"$x$ ($\mu$m)", fontsize=9)
         style(ax)
-    axes[0].set_ylabel(r"density $u$ (cells $\mu$m$^{-2}$)", fontsize=9)
+    axes[0].set_ylabel(r"density $u$ ($10^{-3}$ cells $\mu$m$^{-2}$)",
+                       fontsize=9)
     handles, labels = axes[1].get_legend_handles_labels()
     axes[0].legend(handles, labels, loc="upper center", ncol=3,
-                   frameon=False, fontsize=7.2, handlelength=1.6,
-                   columnspacing=1.2)
+                   frameon=False, fontsize=7.0, handlelength=1.5,
+                   columnspacing=1.1)
     fig.savefig(os.path.join(OUT, "realdata1_density_evolution.pdf"))
     fig.savefig(os.path.join(OUT, "realdata1_density_evolution.png"), dpi=220)
     plt.close(fig)
@@ -152,56 +156,60 @@ def plot_density():
 def plot_combined():
     """One paper figure: (a) mechanism, (b) density at t=0,24,48 h."""
     fig, axes = plt.subplots(
-        1, 4, figsize=(12.8, 3.15), sharey=False, constrained_layout=True,
+        1, 4, figsize=(9.6, 2.9), sharey=False, constrained_layout=True,
         gridspec_kw={"width_ratios": [1.15, 1.0, 1.0, 1.0]})
 
     # (a) reaction mechanism
     ax = axes[0]
     x = np.linspace(X_LO, X_HI, 401)
     u_phys = x * 1e-3
-    for variant, color, label in (("linear", PRIMARY, "linear"),
-                                  ("porous", SECOND, "porous")):
+    for variant, color, idx in (("linear", PRIMARY, "1"),
+                                ("porous", SECOND, "2")):
         _, config, model = load_ours(variant)
         f_phys = mechanism(model, config, x) * 1e-3
         _, lam = logistic_params(variant)
         log_phys = lam * u_phys * (1.0 - u_phys / K_PHYS)
         ax.plot(x, f_phys * 1e5, color=color, lw=2.0,
-                label=f"SemiPDE ({label})")
+                label=f"SemiPDE {idx}")
         ax.plot(x, log_phys * 1e5, color=color, lw=1.8, ls="--",
-                label=f"Logistic ({label})")
+                label=f"Benchmark {idx}")
     ax.set_xlim(X_LO, X_HI)
     ax.set_ylim(0.0, 3.0)
-    ax.set_title("(a) reaction mechanism", fontsize=10)
+    ax.set_title("(a) Reaction mechanism", fontsize=9.5)
     ax.set_xlabel(r"density $u$ ($10^{-3}$ cells $\mu$m$^{-2}$)", fontsize=9)
     ax.set_ylabel(r"$f(u)$ ($10^{-5}$ cells $\mu$m$^{-2}$ h$^{-1}$)",
                   fontsize=9)
-    ax.legend(loc="upper left", frameon=False, fontsize=7.0)
+    ax.legend(loc="upper left", frameon=False, fontsize=6.8)
     style(ax)
 
     # (b) density evolution
     x, data, ours, logi = predict_density("linear")
     times = [0, 24, 48]
     idx = [0, 2, 4]
-    ymax = max(data.max(), ours.max(), logi.max()) * 1.08
-    for k, (ax, t, i) in enumerate(zip(axes[1:], times, idx)):
-        ax.plot(x, data[i], "o", color=BLACK, ms=4.0, mec="white",
-                mew=0.5, label="experiment", zorder=3)
+    ymax = max(data.max(), ours.max(), logi.max()) * 1e3 * 1.08
+    for ax, t, i in zip(axes[1:], times, idx):
+        ax.plot(x, data[i] * 1e3, "o", color=BLACK, ms=3.6, mec="white",
+                mew=0.5, label="Experiment", zorder=3)
         if i > 0:
-            ax.plot(x, ours[i], color=PRIMARY if t == 24 else SECOND, lw=2.0,
-                    label="SemiPDE")
-            ax.plot(x, logi[i], color=BENCH, lw=1.8, ls="--",
-                    label="Logistic")
-        ax.set_title(f"$t = {t}$ h", fontsize=10)
+            ax.plot(x, ours[i] * 1e3, color=PRIMARY, lw=2.0,
+                    label="SemiPDE 1")
+            ax.plot(x, logi[i] * 1e3, color=BENCH, lw=1.8, ls="--",
+                    label="Benchmark 1")
+        ax.set_title(f"$t = {t}$ h", fontsize=9.5)
         ax.set_xlim(0, 1900)
         ax.set_ylim(0, ymax)
+        ax.set_yticks([0.0, 0.5, 1.0, 1.5, 2.0])
         ax.set_xlabel(r"$x$ ($\mu$m)", fontsize=9)
         style(ax)
-    axes[1].text(-0.15, 1.13, "(b)", transform=axes[1].transAxes,
-                 fontsize=10, va="top")
-    axes[1].set_ylabel(r"density $u$ (cells $\mu$m$^{-2}$)", fontsize=9)
+        if i > 0:
+            ax.tick_params(labelleft=False)
+    axes[1].text(-0.18, 1.16, "(b)", transform=axes[1].transAxes,
+                 fontsize=9.5, va="top")
+    axes[1].set_ylabel(r"density $u$ ($10^{-3}$ cells $\mu$m$^{-2}$)",
+                       fontsize=9)
     handles, labels = axes[2].get_legend_handles_labels()
-    axes[2].legend(handles, labels, loc="lower left", frameon=False,
-                   fontsize=7.5)
+    axes[2].legend(handles, labels, loc="upper left", frameon=False,
+                   fontsize=6.8)
 
     fig.savefig(os.path.join(OUT, "realdata1_paper.pdf"))
     fig.savefig(os.path.join(OUT, "realdata1_paper.png"), dpi=220)
