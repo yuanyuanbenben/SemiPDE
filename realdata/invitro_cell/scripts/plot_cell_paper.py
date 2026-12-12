@@ -3,7 +3,7 @@
 Two PDFs, matching the VHB figure style:
 
 * realdata1_mechanism.pdf       -- fitted reaction f(u) vs the logistic drift;
-* realdata1_density_evolution.pdf -- density profiles at t = 0, 24, 48 h for
+* realdata1_density_evolution.pdf -- density profiles at t = 12, 24, 48 h for
   one held-out well, experiment vs SemiPDE vs the logistic benchmark.
 
 Run from the repository root:
@@ -155,7 +155,7 @@ def plot_density():
 
 
 def plot_combined():
-    """One paper figure: (a) mechanism, (b) density at t=0,24,48 h."""
+    """One paper figure: (a) mechanism, (b) density at t=12,24,48 h."""
     fig, axes = plt.subplots(
         1, 4, figsize=(9.6, 2.9), sharey=False, constrained_layout=True,
         gridspec_kw={"width_ratios": [1.15, 1.0, 1.0, 1.0]})
@@ -203,7 +203,7 @@ def plot_combined():
         ax.set_yticks([0.0, 0.5, 1.0, 1.5, 2.0])
         ax.set_xlabel(r"$x$ ($\mu$m)", fontsize=9)
         style(ax)
-        if i > 0:
+        if ax is not axes[1]:
             ax.tick_params(labelleft=False)
     axes[1].text(-0.18, 1.16, "(b)", transform=axes[1].transAxes,
                  fontsize=9.5, va="top")
