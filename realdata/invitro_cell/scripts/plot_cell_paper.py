@@ -85,7 +85,8 @@ def plot_mechanism():
         log_phys = lam * u_phys * (1.0 - u_phys / K_PHYS)
         ax.plot(x, f_phys * 1e5, color=color, lw=2.0,
                 label=f"SemiPDE {idx}")
-        ax.plot(x, log_phys * 1e5, color=color, lw=1.8, ls="--",
+        ls = (0, (4, 3)) if idx == "1" else (3.5, (4, 3))
+        ax.plot(x, log_phys * 1e5, color=color, lw=1.8, ls=ls,
                 label=f"Benchmark {idx}")
     ax.set_xlim(X_LO, X_HI)
     ax.set_ylim(0.0, 3.0)
@@ -123,8 +124,8 @@ def predict_density(variant, curve_index=0):
 
 def plot_density():
     x, data, ours, logi = predict_density("linear")
-    times = [0, 24, 48]
-    idx = [0, 2, 4]
+    times = [12, 24, 48]
+    idx = [1, 2, 4]
     fig, axes = plt.subplots(1, 3, figsize=(9.6, 2.9),
                              sharey=True, constrained_layout=True)
     ymax = max(data.max(), ours.max(), logi.max()) * 1e3 * 1.08
@@ -171,7 +172,8 @@ def plot_combined():
         log_phys = lam * u_phys * (1.0 - u_phys / K_PHYS)
         ax.plot(x, f_phys * 1e5, color=color, lw=2.0,
                 label=f"SemiPDE {idx}")
-        ax.plot(x, log_phys * 1e5, color=color, lw=1.8, ls="--",
+        ls = (0, (4, 3)) if idx == "1" else (3.5, (4, 3))
+        ax.plot(x, log_phys * 1e5, color=color, lw=1.8, ls=ls,
                 label=f"Benchmark {idx}")
     ax.set_xlim(X_LO, X_HI)
     ax.set_ylim(0.0, 3.0)
@@ -184,8 +186,8 @@ def plot_combined():
 
     # (b) density evolution
     x, data, ours, logi = predict_density("linear")
-    times = [0, 24, 48]
-    idx = [0, 2, 4]
+    times = [12, 24, 48]
+    idx = [1, 2, 4]
     ymax = max(data.max(), ours.max(), logi.max()) * 1e3 * 1.08
     for ax, t, i in zip(axes[1:], times, idx):
         ax.plot(x, data[i] * 1e3, "o", color=BLACK, ms=3.6, mec="white",
