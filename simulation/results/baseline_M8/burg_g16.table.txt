@@ -1,0 +1,31 @@
+== estimation and prediction ==
+  method  sigma     M         n    |dtheta|   f rel.err    u approx         R_n
+cascading    0.1     8      1280   2.217e-02   2.074e+00   1.742e-01         nan
+cascading    0.5     8      1280   2.687e-02   1.460e+00   1.606e-01         nan
+ nonpara    0.1     8      1280         nan         nan   9.054e-02         nan
+ nonpara    0.5     8      1280         nan         nan   1.429e-01         nan
+    ours    0.1     8      1280   2.557e-03   2.408e-01   1.266e-02       1.951
+    ours    0.5     8      1280   1.362e-02   5.844e-01   4.106e-02       2.092
+    para    0.1     8      1280   1.873e-02   1.000e+00   1.292e-01         nan
+    para    0.5     8      1280   2.447e-02   1.000e+00   1.298e-01         nan
+    pinn    0.1     8      1280   4.228e-03   3.484e-01   4.220e-02         nan
+    pinn    0.5     8      1280   1.475e-02   5.390e-01   1.074e-01         nan
+
+== comparison with the baselines ==
+  errors x 1e-2; `--` is not a zero but a quantity the method does not define
+
+  sigma=0.1  M=8  n=1280  reps=50
+    method            u_err    theta_err      f_err
+    SemiPDE          1.266        0.256       24.076
+    Baseline 1      12.923        1.873      100.000
+    Baseline 2       9.054         --           --  
+    Baseline 3       4.220        0.423       34.842
+    cascading       17.419        2.217      207.351
+
+  sigma=0.5  M=8  n=1280  reps=50
+    method            u_err    theta_err      f_err
+    SemiPDE          4.106        1.362       58.443
+    Baseline 1      12.981        2.447      100.000
+    Baseline 2      14.289         --           --  
+    Baseline 3      10.740        1.475       53.905
+    cascading       16.055        2.687      146.004
